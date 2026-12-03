@@ -1,5 +1,6 @@
 import { Request, Response } from 'express';
 import Student from '../models/Student';
+import SizeChangeRequest from '../models/SizeChangeRequest';
 import type { StudentResponse } from '../types/dto';
 import { sendResponse } from '../utils/response';
 import { accessibleCustomerIds, canAccessCustomer } from '../utils/customerScope';
@@ -86,5 +87,6 @@ export const remove = async (req: Request, res: Response): Promise<void> => {
     sendResponse(res, 404, false, 'Not found');
     return;
   }
+  await SizeChangeRequest.deleteMany({ student: student._id });
   sendResponse(res, 200, true, 'Đã xóa học sinh');
 };

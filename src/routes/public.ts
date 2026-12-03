@@ -5,14 +5,23 @@ import Student from '../models/Student';
 import Schedule from '../models/Schedule';
 import Package from '../models/Package';
 import * as feedbackController from '../controllers/feedbackController';
+import * as sizeChangeController from '../controllers/sizeChangeController';
 import type { CostumeDto, PublicScheduleResponse } from '../types/dto';
 import { sendResponse } from '../utils/response';
+import { asyncHandler } from '../utils/asyncHandler';
 import { findPreferredScheduleId } from '../services/scheduleService';
 
 const router = Router();
 
 // Submit feedback (public, no auth)
 router.post('/feedback', feedbackController.submit);
+
+// Link đổi size (public, no auth)
+router.get('/size-changes/:customer', asyncHandler(sizeChangeController.getPublic));
+router.put(
+  '/size-changes/:customer/students/:student',
+  asyncHandler(sizeChangeController.savePublicStudent),
+);
 
 // List packages (public, used by portfolio pricing section)
 router.get('/packages', async (_req: Request, res: Response): Promise<void> => {

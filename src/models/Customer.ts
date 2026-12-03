@@ -137,6 +137,8 @@ export interface ICustomer extends Document {
   /** Folder Drive ảnh của lớp (tạo qua Apps Script Code.gs). */
   driveFolderUrl?: string | null;
   driveFolderId?: string | null;
+  /** Khoá link đổi size — học sinh không gửi/sửa yêu cầu đổi size nữa. */
+  sizeChangeLocked?: boolean;
 }
 
 const customerSchema = new Schema<ICustomer>(
@@ -175,6 +177,7 @@ const customerSchema = new Schema<ICustomer>(
     contract: { type: contractSchema, default: null },
     driveFolderUrl: { type: String, default: null },
     driveFolderId: { type: String, default: null },
+    sizeChangeLocked: { type: Boolean, default: false },
   },
   { timestamps: true },
 );
