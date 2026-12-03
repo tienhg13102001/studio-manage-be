@@ -6,6 +6,7 @@ import SizeChangeRequest from '../models/SizeChangeRequest';
 import { sendResponse } from '../utils/response';
 
 const MAX_SIZE_LENGTH = 20;
+const MAX_NOTE_LENGTH = 200;
 
 interface PopulatedRequest {
   _id: Types.ObjectId;
@@ -13,6 +14,7 @@ interface PopulatedRequest {
   costume: { _id: Types.ObjectId; name: string } | null;
   currentSize: string;
   newSize: string;
+  note?: string;
   updatedAt: Date;
 }
 
@@ -38,6 +40,7 @@ const loadRequests = async (customer: string) => {
       costume: { _id: String(r.costume!._id), name: r.costume!.name },
       currentSize: r.currentSize,
       newSize: r.newSize,
+      note: r.note ?? '',
       updatedAt: r.updatedAt,
     }))
     .sort((a, b) => a.student.name.localeCompare(b.student.name, 'vi'));
@@ -89,11 +92,12 @@ export const getPublic = async (req: Request, res: Response): Promise<void> => {
         .filter(Boolean)
         .map((c) => ({ _id: String(c._id), name: c.name })),
     })),
-    requests: requests.map(({ student, costume, currentSize, newSize }) => ({
+    requests: requests.map(({ student, costume, currentSize, newSize, note }) => ({
       student: student._id,
       costume: costume._id,
       currentSize,
       newSize,
+      note,
     })),
   });
 };
@@ -124,11 +128,12 @@ export const savePublicStudent = async (req: Request, res: Response): Promise<vo
     return;
   }
   const ownCostumes = new Set((stu.costumes ?? []).map(String));
-  const items = new Map<string, { currentSize: string; newSize: string }>();
+  const items = new Map<string, { currentSize: string; newSize: string; note: string }>();
   for (const raw of rawItems as Record<string, unknown>[]) {
     const costume = String(raw?.costume ?? '');
     const currentSize = String(raw?.currentSize ?? '').trim();
     const newSize = String(raw?.newSize ?? '').trim();
+    const note = String(raw?.note ?? '').trim();
     if (!ownCostumes.has(costume)) {
       sendResponse(res, 400, false, 'Trang phục không thuộc học sinh này');
       return;
@@ -141,7 +146,11 @@ export const savePublicStudent = async (req: Request, res: Response): Promise<vo
       sendResponse(res, 400, false, `Size tối đa ${MAX_SIZE_LENGTH} ký tự`);
       return;
     }
-    items.set(costume, { currentSize, newSize });
+    if (note.length > MAX_NOTE_LENGTH) {
+      sendResponse(res, 400, false, `Ghi chú tối đa ${MAX_NOTE_LENGTH} ký tự`);
+      return;
+    }
+    items.set(costume, { currentSize, newSize, note });
   }
 
   await SizeChangeRequest.deleteMany({ student });

@@ -7,6 +7,8 @@ export interface ISizeChangeRequest extends Document {
   costume: mongoose.Types.ObjectId;
   currentSize: string;
   newSize: string;
+  /** Ghi chú của học sinh, vd: "chỉ đổi chân váy" */
+  note?: string;
 }
 
 const sizeChangeRequestSchema = new Schema<ISizeChangeRequest>(
@@ -16,6 +18,7 @@ const sizeChangeRequestSchema = new Schema<ISizeChangeRequest>(
     costume: { type: Schema.Types.ObjectId, ref: 'Costume', required: true },
     currentSize: { type: String, required: true, trim: true, maxlength: 20 },
     newSize: { type: String, required: true, trim: true, maxlength: 20 },
+    note: { type: String, trim: true, maxlength: 200, default: '' },
   },
   { timestamps: true },
 );
