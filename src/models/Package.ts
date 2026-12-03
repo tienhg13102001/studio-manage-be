@@ -13,6 +13,8 @@ export interface IPackage extends Document {
   hasMv?: boolean;
   description?: string;
   isPopular?: boolean;
+  /** Ẩn khỏi bảng giá trên trang giới thiệu (/portfolio) */
+  hiddenOnPortfolio?: boolean;
 }
 
 const packageSchema = new Schema<IPackage>(
@@ -28,6 +30,7 @@ const packageSchema = new Schema<IPackage>(
     hasMv: { type: Boolean, default: false },
     description: { type: String, trim: true },
     isPopular: { type: Boolean, default: false },
+    hiddenOnPortfolio: { type: Boolean, default: false },
   },
   { timestamps: true },
 );

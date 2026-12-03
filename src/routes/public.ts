@@ -25,7 +25,7 @@ router.put(
 
 // List packages (public, used by portfolio pricing section)
 router.get('/packages', async (_req: Request, res: Response): Promise<void> => {
-  const packages = await Package.find({})
+  const packages = await Package.find({ hiddenOnPortfolio: { $ne: true } })
     .select(
       'name pricePerMember duration crewRatio editingScope deliveryDays studentsPerCrew hasMv description costumes isPopular',
     )
