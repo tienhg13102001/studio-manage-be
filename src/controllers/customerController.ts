@@ -18,6 +18,11 @@ import { sendResponse } from '../utils/response';
 import { CREW_FORBIDDEN_MSG, canEditCrew, hasCrew } from '../utils/permissions';
 import { syncContractDeposit } from '../services/contractService';
 import { customerScope } from '../utils/customerScope';
+import {
+  compareByNearestShoot,
+  pickRepresentativeShootDate,
+  vnDayKey,
+} from '../utils/customerScheduleSort';
 
 const USER_REF_FIELDS = 'name username';
 const SCHOOL_REF_FIELDS = 'name address';
@@ -113,18 +118,25 @@ export const getAll = async (req: Request, res: Response): Promise<void> => {
   const assignedSale = queryStr(req.query.assignedSale);
   const createdBy = queryStr(req.query.createdBy);
   const schoolId = queryStr(req.query.schoolId);
+  const includeScheduled = queryStr(req.query.includeScheduled) === 'true';
+  const includeHasSchedule = queryStr(req.query.includeHasSchedule) === 'true';
+  const includeScheduleDate = queryStr(req.query.includeScheduleDate) === 'true';
+  const sort = queryStr(req.query.sort);
 
   const query: Record<string, unknown> = {};
+  const andClauses: Record<string, unknown>[] = [];
   if (search) {
     // Khớp tên lớp hoặc tên trường (không dấu)
     const schoolKey = toSchoolSearchKey(search);
     const schoolIds = schoolKey
       ? await School.find({ searchKey: { $regex: escapeRegex(schoolKey) } }).distinct('_id')
       : [];
-    query.$or = [
-      { className: { $regex: escapeRegex(search), $options: 'i' } },
-      ...(schoolIds.length ? [{ schoolId: { $in: schoolIds } }] : []),
-    ];
+    andClauses.push({
+      $or: [
+        { className: { $regex: escapeRegex(search), $options: 'i' } },
+        ...(schoolIds.length ? [{ schoolId: { $in: schoolIds } }] : []),
+      ],
+    });
   }
   if (schoolId) {
     if (!mongoose.isValidObjectId(schoolId)) {
@@ -147,7 +159,16 @@ export const getAll = async (req: Request, res: Response): Promise<void> => {
       .filter(Boolean);
     // Dữ liệu cũ chưa có status được tính là `new`
     if (statuses.includes('new')) statuses.push(null);
-    query.status = { $in: statuses };
+    if (includeScheduled) {
+      const scheduledIds = await Schedule.find({ status: { $ne: 'cancelled' } }).distinct(
+        'customer',
+      );
+      andClauses.push({
+        $or: [{ status: { $in: statuses } }, { _id: { $in: scheduledIds } }],
+      });
+    } else {
+      query.status = { $in: statuses };
+    }
   }
   if (assignedSale) {
     const sale = resolveSaleParam(req, assignedSale);
@@ -167,8 +188,83 @@ export const getAll = async (req: Request, res: Response): Promise<void> => {
   }
   // CTV sale chỉ thấy lớp mình tạo / phụ trách
   const scope = customerScope(req);
-  if (scope) query.$and = [scope];
+  if (scope) andClauses.push(scope);
+  if (andClauses.length) query.$and = andClauses;
   const skip = (page - 1) * limit;
+
+  const groupSchedulesByCustomer = (
+    rows: Array<{ customer: unknown; shootDate: Date }>,
+    todayKey: string,
+  ) => {
+    const grouped = new Map<string, Date[]>();
+    for (const row of rows) {
+      const id = String(row.customer);
+      const list = grouped.get(id);
+      if (list) list.push(row.shootDate);
+      else grouped.set(id, [row.shootDate]);
+    }
+    const shootDateByCustomer = new Map<string, Date>();
+    for (const [id, dates] of grouped) {
+      const picked = pickRepresentativeShootDate(dates, todayKey);
+      if (picked) shootDateByCustomer.set(id, picked);
+    }
+    return shootDateByCustomer;
+  };
+
+  if (sort === 'nearestShoot') {
+    const candidates = await Customer.find(query)
+      .select('_id createdAt')
+      .lean<{ _id: Types.ObjectId; createdAt?: Date }[]>();
+    const total = candidates.length;
+    if (total === 0) {
+      sendResponse(res, 200, true, 'OK', [], { total: 0, page, limit });
+      return;
+    }
+
+    const todayKey = vnDayKey(new Date());
+    const schedules = await Schedule.find({
+      customer: { $in: candidates.map((c) => c._id) },
+      status: { $ne: 'cancelled' },
+    })
+      .select('customer shootDate')
+      .lean();
+    const shootDateByCustomer = groupSchedulesByCustomer(schedules, todayKey);
+
+    candidates.sort((a, b) =>
+      compareByNearestShoot(
+        { shootDate: shootDateByCustomer.get(String(a._id)) ?? null, createdAt: a.createdAt },
+        { shootDate: shootDateByCustomer.get(String(b._id)) ?? null, createdAt: b.createdAt },
+        todayKey,
+      ),
+    );
+
+    const pageIds = candidates.slice(skip, skip + limit).map((c) => c._id);
+    if (pageIds.length === 0) {
+      sendResponse(res, 200, true, 'OK', [], { total, page, limit });
+      return;
+    }
+
+    const rows = await Customer.find({ _id: { $in: pageIds } })
+      .populate('assignedSale', USER_REF_FIELDS)
+      .populate('createdBy', USER_REF_FIELDS)
+      .populate('schoolId', SCHOOL_REF_FIELDS)
+      .lean();
+    const byId = new Map(rows.map((c) => [String(c._id), c]));
+    const ordered = pageIds
+      .map((id) => byId.get(String(id)))
+      .filter((c): c is NonNullable<typeof c> => Boolean(c))
+      .map((c) => {
+        const id = String(c._id);
+        return {
+          ...c,
+          shootDate: shootDateByCustomer.get(id)?.toISOString() ?? null,
+          ...(includeHasSchedule ? { hasActiveSchedule: shootDateByCustomer.has(id) } : {}),
+        };
+      });
+    sendResponse(res, 200, true, 'OK', ordered, { total, page, limit });
+    return;
+  }
+
   const [data, total] = await Promise.all([
     Customer.find(query)
       .populate('assignedSale', USER_REF_FIELDS)
@@ -180,6 +276,28 @@ export const getAll = async (req: Request, res: Response): Promise<void> => {
       .lean(),
     Customer.countDocuments(query),
   ]);
+  if ((includeHasSchedule || includeScheduleDate) && data.length) {
+    const customerIds = data.map((c) => c._id);
+    const schedules = await Schedule.find({
+      customer: { $in: customerIds },
+      status: { $ne: 'cancelled' },
+    })
+      .select('customer shootDate')
+      .lean();
+    const shootDateByCustomer = groupSchedulesByCustomer(schedules, vnDayKey(new Date()));
+    const enriched = data.map((c) => {
+      const id = String(c._id);
+      return {
+        ...c,
+        ...(includeHasSchedule ? { hasActiveSchedule: shootDateByCustomer.has(id) } : {}),
+        ...(includeScheduleDate
+          ? { shootDate: shootDateByCustomer.get(id)?.toISOString() ?? null }
+          : {}),
+      };
+    });
+    sendResponse(res, 200, true, 'OK', enriched, { total, page, limit });
+    return;
+  }
   sendResponse(res, 200, true, 'OK', data, { total, page, limit });
 };
 

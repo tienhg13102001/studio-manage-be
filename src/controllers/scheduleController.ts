@@ -598,6 +598,21 @@ export const create = async (req: Request, res: Response): Promise<void> => {
     sendResponse(res, 400, false, invalidCrew);
     return;
   }
+  if (body.customer && isValidObjectId(body.customer)) {
+    const existingActive = await Schedule.exists({
+      customer: body.customer,
+      status: { $ne: 'cancelled' },
+    });
+    if (existingActive) {
+      sendResponse(
+        res,
+        409,
+        false,
+        'Lớp này đã có lịch chụp đang áp dụng. Huỷ lịch hiện tại trước khi tạo lịch mới.',
+      );
+      return;
+    }
+  }
   const schedule = await createScheduleWithSideEffects(body);
   sendResponse(res, 201, true, 'Tạo lịch chụp thành công', schedule);
 };
@@ -621,11 +636,24 @@ export const update = async (req: Request, res: Response): Promise<void> => {
     sendResponse(res, 400, false, invalidCrew);
     return;
   }
-  // Khôi phục lịch đã huỷ: mỗi lớp chỉ được có một lịch đang áp dụng
-  if (prevSchedule?.status === 'cancelled' && req.body?.status === 'active') {
+  // Mỗi lớp chỉ được có một lịch đang áp dụng (khi khôi phục lịch huỷ hoặc đổi sang lớp khác)
+  const nextStatus = req.body?.status ?? prevSchedule?.status;
+  const nextCustomer = req.body?.customer ?? prevSchedule?.customer;
+  const restoring = prevSchedule?.status === 'cancelled' && nextStatus === 'active';
+  const changingCustomer =
+    !!prevSchedule &&
+    req.body?.customer !== undefined &&
+    String(req.body.customer) !== String(prevSchedule.customer);
+  if (
+    prevSchedule &&
+    nextStatus !== 'cancelled' &&
+    (restoring || changingCustomer) &&
+    nextCustomer &&
+    isValidObjectId(nextCustomer)
+  ) {
     const otherActive = await Schedule.exists({
       _id: { $ne: prevSchedule._id },
-      customer: req.body.customer ?? prevSchedule.customer,
+      customer: nextCustomer,
       status: { $ne: 'cancelled' },
     });
     if (otherActive) {
@@ -633,7 +661,9 @@ export const update = async (req: Request, res: Response): Promise<void> => {
         res,
         409,
         false,
-        'Lớp này đã có lịch chụp khác đang áp dụng. Huỷ lịch đó trước khi khôi phục lịch này.',
+        restoring
+          ? 'Lớp này đã có lịch chụp khác đang áp dụng. Huỷ lịch đó trước khi khôi phục lịch này.'
+          : 'Lớp này đã có lịch chụp đang áp dụng. Không thể gán thêm lịch cho lớp này.',
       );
       return;
     }
