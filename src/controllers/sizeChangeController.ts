@@ -181,6 +181,19 @@ export const getForCustomer = async (req: Request, res: Response): Promise<void>
   });
 };
 
+/** Xoá yêu cầu đổi size của cả lớp, hoặc của 1 học sinh khi có `:student`. */
+export const removeForCustomer = async (req: Request, res: Response): Promise<void> => {
+  const { id, student } = req.params;
+  if (student !== undefined && !isValidObjectId(student)) {
+    sendResponse(res, 404, false, 'Không tìm thấy học sinh');
+    return;
+  }
+  const { deletedCount } = await SizeChangeRequest.deleteMany(
+    student ? { customer: id, student } : { customer: id },
+  );
+  sendResponse(res, 200, true, 'Đã xoá yêu cầu đổi size', { deleted: deletedCount });
+};
+
 export const setLock = async (req: Request, res: Response): Promise<void> => {
   if (typeof req.body?.locked !== 'boolean') {
     sendResponse(res, 400, false, 'locked phải là true/false');

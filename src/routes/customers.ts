@@ -22,7 +22,11 @@ router.post('/:id/status', asyncHandler(c.changeStatus));
 router.put('/:id/contract', asyncHandler(cc.saveContract));
 router.post('/:id/contract/sync-deposit', asyncHandler(cc.syncContractDepositNow));
 router.post('/:id/drive-folder', asyncHandler(cc.createDriveFolder));
-router.get('/:id/size-changes', asyncHandler(sc.getForCustomer));
+router
+  .route('/:id/size-changes')
+  .get(asyncHandler(sc.getForCustomer))
+  .delete(asyncHandler(sc.removeForCustomer));
+router.delete('/:id/size-changes/students/:student', asyncHandler(sc.removeForCustomer));
 router.put('/:id/size-change-lock', asyncHandler(sc.setLock));
 router
   .route('/:id')
