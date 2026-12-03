@@ -7,6 +7,8 @@ import authRoutes from './routes/auth';
 import categoryRoutes from './routes/categories';
 import costumeRoutes from './routes/costumes';
 import costumeTypeRoutes from './routes/costumeTypes';
+import equipmentRoutes from './routes/equipment';
+import equipmentTypeRoutes from './routes/equipmentTypes';
 import customerRoutes from './routes/customers';
 import feedbackRoutes from './routes/feedbacks';
 import packageRoutes from './routes/packages';
@@ -30,7 +32,11 @@ const app = express();
 
 const corsOrigin = process.env.CORS_ORIGIN;
 app.use(cors(corsOrigin ? { origin: corsOrigin.split(','), credentials: true } : undefined));
-app.use(express.json());
+// Parser chung (100kb) bỏ qua /api/equipment: router thiết bị tự parse body tới 3mb (ảnh data URL)
+// sau khi đã xác thực, để request chưa đăng nhập không được parse body lớn.
+const jsonParser = express.json();
+const EQUIPMENT_PATH = /^\/api\/equipment(\/|$)/;
+app.use((req, res, next) => (EQUIPMENT_PATH.test(req.path) ? next() : jsonParser(req, res, next)));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/customers', customerRoutes);
@@ -44,6 +50,8 @@ app.use('/api/students', studentRoutes);
 app.use('/api/packages', packageRoutes);
 app.use('/api/costumes', costumeRoutes);
 app.use('/api/costume-types', costumeTypeRoutes);
+app.use('/api/equipment', equipmentRoutes);
+app.use('/api/equipment-types', equipmentTypeRoutes);
 app.use('/api/public', publicRoutes);
 app.use('/api/feedbacks', feedbackRoutes);
 app.use('/api/telegram', telegramRoutes);

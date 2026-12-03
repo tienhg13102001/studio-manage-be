@@ -66,3 +66,16 @@ export const crewChanged = (
   }
   return false;
 };
+
+/**
+ * Vai trò được thêm/sửa/xoá thiết bị, loại thiết bị và ghi nhận giao/nhận/đổi trạng thái.
+ * Mọi tài khoản đăng nhập đều xem được danh sách. Giữ đồng bộ với frontend/src/utils/permissions.ts.
+ */
+export const EQUIPMENT_MANAGER_ROLES: readonly UserRole[] = [0, 1];
+
+export const EQUIPMENT_FORBIDDEN_MSG = 'Chỉ quản trị viên mới được quản lý thiết bị';
+
+export const canManageEquipment = (
+  user: { roles?: readonly number[] } | null | undefined,
+): boolean =>
+  !!user?.roles?.some((r) => (EQUIPMENT_MANAGER_ROLES as readonly number[]).includes(r));
