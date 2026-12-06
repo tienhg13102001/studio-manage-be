@@ -79,3 +79,14 @@ export const canManageEquipment = (
   user: { roles?: readonly number[] } | null | undefined,
 ): boolean =>
   !!user?.roles?.some((r) => (EQUIPMENT_MANAGER_ROLES as readonly number[]).includes(r));
+
+/**
+ * Vai trò được xem nhóm "Báo cáo" (hiện trạng lớp, doanh thu dự kiến / thực tế).
+ * Giữ đồng bộ với frontend/src/utils/permissions.ts.
+ */
+export const REPORT_VIEWER_ROLES: readonly UserRole[] = [0, 1];
+
+export const REPORT_FORBIDDEN_MSG = 'Chỉ quản trị viên mới được xem báo cáo';
+
+export const canViewReports = (user: { roles?: readonly number[] } | null | undefined): boolean =>
+  !!user?.roles?.some((r) => (REPORT_VIEWER_ROLES as readonly number[]).includes(r));

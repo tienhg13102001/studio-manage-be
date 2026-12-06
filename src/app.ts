@@ -22,6 +22,7 @@ import telegramRoutes from './routes/telegram';
 import seasonController from './routes/season';
 import dashboardRoutes from './routes/dashboard';
 import profitScenarioRoutes from './routes/profitScenarios';
+import reportRoutes from './routes/reports';
 import seoRoutes from './routes/seo';
 import { normalizeScheduleStatus } from './utils/normalizeScheduleStatus';
 import { migrateSchoolsOnStartup } from './utils/migrateSchools';
@@ -58,6 +59,7 @@ app.use('/api/telegram', telegramRoutes);
 app.use('/api/seasons', seasonController);
 app.use('/api/dashboard', dashboardRoutes);
 app.use('/api/profit-scenarios', profitScenarioRoutes);
+app.use('/api/reports', reportRoutes);
 app.use('/form', seoRoutes);
 
 app.get('/api/health', (_req, res) => res.json({ status: 'ok' }));
