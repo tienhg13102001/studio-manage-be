@@ -34,13 +34,33 @@ router.get('/packages', async (_req: Request, res: Response): Promise<void> => {
   sendResponse(res, 200, true, 'OK', packages);
 });
 
-// Get all classes (for public form selector)
+// Get all classes (for public form selector) + their shoot dates (form chọn ngày chụp trước rồi lọc lớp)
 router.get('/customers', async (_req: Request, res: Response): Promise<void> => {
-  const customers = await Customer.find({})
-    .select('className schoolId')
-    .populate('schoolId', 'name')
-    .sort({ className: 1 });
-  sendResponse(res, 200, true, 'OK', customers);
+  const [customers, schedules] = await Promise.all([
+    Customer.find({})
+      .select('className schoolId')
+      .populate('schoolId', 'name')
+      .sort({ className: 1 })
+      .lean(),
+    Schedule.find({ status: { $ne: 'cancelled' } })
+      .select('customer shootDate')
+      .lean<{ customer: Types.ObjectId; shootDate: Date }[]>(),
+  ]);
+  const datesByCustomer = new Map<string, string[]>();
+  for (const s of schedules) {
+    if (!s.customer || !s.shootDate) continue;
+    const key = String(s.customer);
+    const list = datesByCustomer.get(key) ?? [];
+    list.push(new Date(s.shootDate).toISOString());
+    datesByCustomer.set(key, list);
+  }
+  sendResponse(
+    res,
+    200,
+    true,
+    'OK',
+    customers.map((c) => ({ ...c, shootDates: datesByCustomer.get(String(c._id)) ?? [] })),
+  );
 });
 
 // Get class info by id (for form title)
