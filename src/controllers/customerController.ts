@@ -13,6 +13,8 @@ import School, { toSchoolSearchKey } from '../models/School';
 import User from '../models/User';
 import { createScheduleWithSideEffects } from '../services/scheduleService';
 import { notifyByRoles } from '../services/telegramService';
+import { notifyPendingIncome } from '../services/incomeNotifications';
+import { confirmationSet, isAccountant } from '../utils/accountantConfirmation';
 import { resolveCurrentSeason } from '../utils/seasonCache';
 import { sendResponse } from '../utils/response';
 import { CREW_FORBIDDEN_MSG, canEditCrew, hasCrew } from '../utils/permissions';
@@ -681,6 +683,8 @@ export const changeStatus = async (req: Request, res: Response): Promise<void> =
   const warnings: string[] = [];
   let schedule: ISchedule | null = null;
   let transaction: ITransaction | null = null;
+  /** Khoản thu tiền cọc vừa tạo / vừa đổi đang chờ Kế toán duyệt → báo Kế toán. */
+  let depositPending = false;
 
   if (deposit) {
     // Lớp đã có hợp đồng từ trước → tự chuyển luôn sang "Chưa chụp" (xem dưới)
@@ -726,14 +730,49 @@ export const changeStatus = async (req: Request, res: Response): Promise<void> =
     try {
       // Đã có giao dịch cọc liên kết (admin chuyển qua lại) → cập nhật thay vì tạo mới
       const linkedId = customer.deposit?.transactionId;
-      if (linkedId) {
-        transaction = await Transaction.findByIdAndUpdate(
-          linkedId,
-          { $set: { amount: deposit.amount, date: deposit.date } },
+      const accountant = isAccountant(user.roles);
+      /** Còn giao dịch cọc liên kết (kể cả khi chưa ghi được) → không tạo khoản cọc thứ hai. */
+      let linkedExists = false;
+      // Đọc → ghi có điều kiện "vẫn như lúc đọc"; bị người khác (vd. Kế toán duyệt) đổi giữa chừng
+      // thì đọc lại và tính lại việc đưa về chờ duyệt.
+      for (let attempt = 0; linkedId && attempt < 3 && !transaction; attempt++) {
+        const linked = await Transaction.findById(linkedId)
+          .select('amount date accountantConfirmed')
+          .lean();
+        if (!linked) break;
+        linkedExists = true;
+        const changed =
+          linked.amount !== deposit.amount ||
+          new Date(linked.date).getTime() !== deposit.date.getTime();
+        // Đổi số tiền / ngày của khoản cọc KT đã xác nhận (người sửa không phải KT) → về chờ duyệt
+        const reset = changed && linked.accountantConfirmed === true && !accountant;
+        transaction = await Transaction.findOneAndUpdate(
+          {
+            _id: linkedId,
+            amount: linked.amount,
+            date: linked.date,
+            accountantConfirmed: linked.accountantConfirmed === true ? true : { $ne: true },
+          },
+          {
+            $set: {
+              amount: deposit.amount,
+              date: deposit.date,
+              ...(reset ? confirmationSet(false, user._id as Types.ObjectId) : {}),
+            },
+          },
           { new: true },
         );
+        if (transaction && reset) {
+          depositPending = true;
+          warnings.push(
+            'Tiền cọc đã đổi — khoản thu quay về "Chờ duyệt", Kế toán cần xác nhận lại',
+          );
+        }
       }
-      if (!transaction) {
+      if (!transaction && linkedExists) {
+        warnings.push('Giao dịch tiền cọc đang được người khác sửa — chưa cập nhật, hãy thử lại');
+      }
+      if (!transaction && !linkedExists) {
         const category = (await findDepositCategory(user._id as Types.ObjectId))!;
         transaction = await Transaction.create({
           customer: customer._id,
@@ -744,7 +783,10 @@ export const changeStatus = async (req: Request, res: Response): Promise<void> =
           date: deposit.date,
           season: customer.season ?? null,
           createdBy: user._id,
+          // Tiền cọc chờ Kế toán xác nhận đã nhận (Kế toán tự nhập thì coi như đã nhận)
+          ...confirmationSet(accountant, user._id as Types.ObjectId),
         });
+        depositPending = !accountant;
         await Customer.updateOne(
           { _id: customer._id },
           { $set: { 'deposit.transactionId': transaction._id } },
@@ -792,6 +834,8 @@ export const changeStatus = async (req: Request, res: Response): Promise<void> =
     transaction,
     warnings,
   });
+
+  if (depositPending && transaction) notifyPendingIncome(transaction, user);
 
   // Tiền cọc đổi → cập nhật ô tiền cọc trên hợp đồng đã tạo (chạy nền, không throw)
   if (deposit) void syncContractDeposit(customer._id, user._id as Types.ObjectId);

@@ -30,6 +30,9 @@ router.param(
 );
 
 router.get('/summary', denyCollaborator, asyncHandler(c.getSummary));
+// Kế toán xác nhận đã nhận nhiều khoản thu (kiểm tra quyền trong controller)
+router.post('/confirm-income', asyncHandler(c.confirmIncomeBulk));
+router.patch('/:id/confirm-income', asyncHandler(c.confirmIncome));
 router
   .route('/')
   .get(

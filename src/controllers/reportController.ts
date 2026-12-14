@@ -4,6 +4,7 @@ import Customer from '../models/Customer';
 import Transaction from '../models/Transaction';
 import User from '../models/User';
 import { sendResponse } from '../utils/response';
+import { RECEIVED_INCOME_MATCH } from '../utils/accountantConfirmation';
 import {
   buildActualReport,
   buildClassRows,
@@ -68,7 +69,8 @@ const loadRows = async (
       : [],
     raw.length
       ? Transaction.aggregate<{ _id: Types.ObjectId; total: number }>([
-          { $match: { type: 'income', customer: { $in: raw.map((c) => c._id) } } },
+          // Chỉ khoản thu Kế toán đã xác nhận đã nhận
+          { $match: { ...RECEIVED_INCOME_MATCH, customer: { $in: raw.map((c) => c._id) } } },
           { $group: { _id: '$customer', total: { $sum: '$amount' } } },
         ])
       : [],
@@ -108,7 +110,7 @@ export const getActualRevenueReport = async (req: Request, res: Response): Promi
   const [unlinked] = await Transaction.aggregate<{ total: number }>([
     {
       $match: {
-        type: 'income',
+        ...RECEIVED_INCOME_MATCH,
         customer: null,
         ...(loaded.season ? { season: loaded.season } : {}),
       },

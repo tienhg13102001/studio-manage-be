@@ -205,7 +205,10 @@ export interface TransactionDto {
   description?: string;
   date: string;
   createdBy: string | null;
-  accountantRefunded?: boolean;
+  /** Kế toán đã xác nhận: chi = đã hoàn tiền, thu = đã nhận (thu chưa xác nhận không tính tổng). */
+  accountantConfirmed?: boolean;
+  accountantConfirmedBy?: string | { _id: string; name?: string; username: string } | null;
+  accountantConfirmedAt?: string | null;
   createdAt?: string;
 }
 
@@ -228,6 +231,9 @@ export interface TransactionSummaryRow {
   count: number;
   incomeCount: number;
   expenseCount: number;
+  /** Khoản thu chờ Kế toán xác nhận (không gồm trong `income` / `profit`). */
+  pendingIncome: number;
+  pendingIncomeCount: number;
   /** Tổng các khoản chi kế toán chưa hoàn tiền. */
   pendingRefund: number;
   pendingRefundCount: number;

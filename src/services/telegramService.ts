@@ -47,19 +47,28 @@ export async function notifyUsers(userIds: string[], text: string): Promise<void
   })
     .select('telegramId')
     .lean();
-  await Promise.all(users.map((u) => (u.telegramId ? sendMessage(u.telegramId, text) : Promise.resolve())));
+  await Promise.all(
+    users.map((u) => (u.telegramId ? sendMessage(u.telegramId, text) : Promise.resolve())),
+  );
 }
 
 /**
  * Gửi thông báo đến tất cả user có roles chỉ định và đã liên kết Telegram.
+ * `excludeRoles`: bỏ user có một trong các role này (đã nhận tin riêng khác).
  */
-export async function notifyByRoles(roles: number[], text: string): Promise<void> {
+export async function notifyByRoles(
+  roles: number[],
+  text: string,
+  excludeRoles: number[] = [],
+): Promise<void> {
   const users = await User.find({
-    roles: { $in: roles },
+    roles: excludeRoles.length ? { $in: roles, $nin: excludeRoles } : { $in: roles },
     isActive: true,
     telegramId: { $ne: null },
   })
     .select('telegramId')
     .lean();
-  await Promise.all(users.map((u) => (u.telegramId ? sendMessage(u.telegramId, text) : Promise.resolve())));
+  await Promise.all(
+    users.map((u) => (u.telegramId ? sendMessage(u.telegramId, text) : Promise.resolve())),
+  );
 }

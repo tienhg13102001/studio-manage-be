@@ -7,6 +7,7 @@ import Season from '../models/Season';
 import type { UpcomingScheduleDto } from '../types/dto';
 import { sendResponse } from '../utils/response';
 import { isSaleCollaborator } from '../utils/permissions';
+import { COUNTED_MATCH } from '../utils/accountantConfirmation';
 
 const isPrivileged = (roles: number[]): boolean => roles.some((r) => r === 0 || r === 1);
 // Thợ chụp ảnh (3) hoặc thợ quay phim (6) — chỉ xem lịch mình trong ekip
@@ -77,8 +78,10 @@ export const getStats = async (req: Request, res: Response): Promise<void> => {
       }>;
     },
   ];
-  // CTV sale không được xem thu chi → bỏ qua, trả tổng 0
-  const txMatch = isSaleCollaborator(req.user) ? { _id: null } : { ...txFilter, date: dateRange };
+  // CTV sale không được xem thu chi → bỏ qua, trả tổng 0. Khoản thu chờ Kế toán duyệt không tính.
+  const txMatch = isSaleCollaborator(req.user)
+    ? { _id: null }
+    : { ...txFilter, date: dateRange, ...COUNTED_MATCH };
   const [txFacetResult, customerCount] = await Promise.all([
     Transaction.aggregate<TxFacetResult[0]>([
       { $match: txMatch },

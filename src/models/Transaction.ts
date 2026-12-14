@@ -8,7 +8,15 @@ export interface ITransaction extends Document {
   description?: string;
   date: Date;
   createdBy?: Types.ObjectId;
-  accountantRefunded: boolean;
+  /**
+   * "Kế toán đã xác nhận": khoản chi = KT đã hoàn tiền; khoản thu = KT đã xác nhận đã nhận tiền
+   * (khoản thu chưa xác nhận KHÔNG được tính vào mọi tổng thu). Chỉ Kế toán (role 5) được đổi.
+   * Trước đây tên là `accountantRefunded` (chỉ dùng cho khoản chi) — xem utils/migrateAccountantConfirmed.ts.
+   */
+  accountantConfirmed: boolean;
+  /** Kế toán xác nhận khoản thu gần nhất (null khi chưa xác nhận / với khoản chi). */
+  accountantConfirmedBy?: Types.ObjectId | null;
+  accountantConfirmedAt?: Date | null;
   season?: Types.ObjectId | null;
 }
 
@@ -21,7 +29,9 @@ const transactionSchema = new Schema<ITransaction>(
     description: { type: String, trim: true },
     date: { type: Date, required: true },
     createdBy: { type: Schema.Types.ObjectId, ref: 'User' },
-    accountantRefunded: { type: Boolean, default: false },
+    accountantConfirmed: { type: Boolean, default: false },
+    accountantConfirmedBy: { type: Schema.Types.ObjectId, ref: 'User', default: null },
+    accountantConfirmedAt: { type: Date, default: null },
     season: { type: Schema.Types.ObjectId, ref: 'Season', default: null },
   },
   { timestamps: true },
