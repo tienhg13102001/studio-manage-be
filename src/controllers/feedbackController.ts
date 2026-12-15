@@ -1,11 +1,22 @@
 import { Request, Response } from 'express';
+import { isValidObjectId } from 'mongoose';
+import Customer from '../models/Customer';
 import Feedback from '../models/Feedback';
 import type { FeedbackResponse, FeedbackStats } from '../types/dto';
 import { sendResponse } from '../utils/response';
 
 export const getAll = async (req: Request, res: Response): Promise<void> => {
-  const { page = '1', limit = '20', isRead } = req.query as Record<string, string>;
-  const query: Record<string, unknown> = {};
+  const { page = '1', limit = '20', isRead, season } = req.query as Record<string, string>;
+  // Lọc theo mùa của lớp; phản hồi không gắn lớp / lớp chưa có mùa chỉ hiện ở "Tất cả mùa"
+  const scope: Record<string, unknown> = {};
+  if (season) {
+    if (!isValidObjectId(season)) {
+      sendResponse(res, 400, false, 'season không hợp lệ');
+      return;
+    }
+    scope.customer = { $in: await Customer.find({ season }).distinct('_id') };
+  }
+  const query: Record<string, unknown> = { ...scope };
   if (isRead === 'true') query.isRead = true;
   else if (isRead === 'false') query.isRead = false;
 
@@ -17,13 +28,14 @@ export const getAll = async (req: Request, res: Response): Promise<void> => {
       .skip(skip)
       .limit(Number(limit))
       .lean<FeedbackResponse[]>(),
-    Feedback.countDocuments({}),
-    Feedback.countDocuments({ isRead: false }),
+    Feedback.countDocuments(scope),
+    Feedback.countDocuments({ ...scope, isRead: false }),
     Feedback.aggregate<{
       totals: { count: number; crewAvg: number; albumAvg: number }[];
       crew: { _id: number; n: number }[];
       album: { _id: number; n: number }[];
     }>([
+      { $match: scope },
       {
         $facet: {
           totals: [
