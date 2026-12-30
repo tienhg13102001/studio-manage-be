@@ -4,7 +4,7 @@ Web App nhận webhook từ backend: mỗi khi tạo lịch chụp, BE gọi t�
 folder Drive cho bộ ảnh và ghi 1 dòng vào Google Sheet quản lý nội bộ.
 
 Cấu trúc theo **mùa (season)**:
-- Drive: `<folder gốc>/<Tên mùa>/<Ngày - Lớp Trường - Địa điểm>` — folder mùa và
+- Drive: `<folder gốc>/<Tên mùa>/<YYYY/MM/DD - Lớp Trường - Địa điểm>` — folder mùa và
   folder bộ ảnh đều được **tìm-hoặc-tạo**: nếu đã tồn tại thì dùng lại link cũ,
   không tạo trùng.
 - Sheet: mỗi mùa là 1 tab riêng (tên tab = tên mùa), tự tạo nếu chưa có. Mỗi lịch
@@ -57,3 +57,9 @@ Mỗi mùa là 1 tab riêng; header tự tạo ở dòng đầu của tab khi ta
 Backend bỏ qua tích hợp này nếu `GAS_WEBHOOK_URL` rỗng (không lỗi). Sau khi cấu
 hình, tạo 1 lịch chụp và kiểm tra: folder mới xuất hiện trong Drive, 1 dòng mới
 trong Sheet, và field `driveFolderUrl` của lớp được cập nhật (nếu lớp chưa có folder).
+
+## Đổi tên folder cũ sang dạng năm/tháng/ngày
+
+Folder tạo trước đây có tên dạng `24/1/2027 - ...`. Dán [`RenameFolders.gs`](./RenameFolders.gs)
+thành 1 file mới trong cùng project, chạy `previewRenameFolders` để xem danh sách (không đổi gì),
+rồi chạy `renameFolders` để đổi thật thành `2027/01/24 - ...`. ID/link folder giữ nguyên.

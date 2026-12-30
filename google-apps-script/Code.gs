@@ -207,16 +207,27 @@ function _findRowByScheduleId(sheet, scheduleId) {
 }
 
 function _buildFolderName(body) {
-  // Định dạng: "9/6/2026 - 9A1 THCS Xín Cái - Địa điểm"
+  // Định dạng: "2026/06/09 - 9A1 THCS Xín Cái - Địa điểm" (năm/tháng/ngày để sắp xếp theo tên)
   var classSchool = [body.className, body.school]
     .filter(function (p) {
       return p;
     })
     .join(' ');
-  var parts = [body.shootDate, classSchool, body.location].filter(function (p) {
+  var parts = [_toYmd(body.shootDate), classSchool, body.location].filter(function (p) {
     return p;
   });
   return parts.join(' - ') || 'Bộ ảnh mới';
+}
+
+// "9/6/2026" hoặc "09/06/2026" (ngày/tháng/năm từ backend) → "2026/06/09"; chuỗi khác giữ nguyên.
+function _toYmd(dmy) {
+  var m = /^(\d{1,2})\/(\d{1,2})\/(\d{4})$/.exec(String(dmy || '').trim());
+  if (!m) return dmy;
+  return m[3] + '/' + _pad2(m[2]) + '/' + _pad2(m[1]);
+}
+
+function _pad2(n) {
+  return ('0' + n).slice(-2);
 }
 
 function _json(obj) {
