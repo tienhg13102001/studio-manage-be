@@ -194,6 +194,44 @@ export const removeForCustomer = async (req: Request, res: Response): Promise<vo
   sendResponse(res, 200, true, 'Đã xoá yêu cầu đổi size', { deleted: deletedCount });
 };
 
+/** Nhân viên sửa 1 yêu cầu (size hiện tại, size đổi, ghi chú) — kể cả khi link đã khoá. */
+export const updateForCustomer = async (req: Request, res: Response): Promise<void> => {
+  const { id, requestId } = req.params;
+  if (!isValidObjectId(requestId)) {
+    sendResponse(res, 404, false, 'Không tìm thấy yêu cầu');
+    return;
+  }
+  const currentSize = String(req.body?.currentSize ?? '').trim();
+  const newSize = String(req.body?.newSize ?? '').trim();
+  const note = String(req.body?.note ?? '').trim();
+  if (!currentSize || !newSize) {
+    sendResponse(res, 400, false, 'Vui lòng nhập đủ size hiện tại và size đổi');
+    return;
+  }
+  if (currentSize.length > MAX_SIZE_LENGTH || newSize.length > MAX_SIZE_LENGTH) {
+    sendResponse(res, 400, false, `Size tối đa ${MAX_SIZE_LENGTH} ký tự`);
+    return;
+  }
+  if (note.length > MAX_NOTE_LENGTH) {
+    sendResponse(res, 400, false, `Ghi chú tối đa ${MAX_NOTE_LENGTH} ký tự`);
+    return;
+  }
+  const updated = await SizeChangeRequest.findOneAndUpdate(
+    { _id: requestId, customer: id },
+    { currentSize, newSize, note },
+    { new: true },
+  ).lean();
+  if (!updated) {
+    sendResponse(res, 404, false, 'Không tìm thấy yêu cầu');
+    return;
+  }
+  sendResponse(res, 200, true, 'Đã cập nhật yêu cầu đổi size', {
+    currentSize: updated.currentSize,
+    newSize: updated.newSize,
+    note: updated.note ?? '',
+  });
+};
+
 export const setLock = async (req: Request, res: Response): Promise<void> => {
   if (typeof req.body?.locked !== 'boolean') {
     sendResponse(res, 400, false, 'locked phải là true/false');
