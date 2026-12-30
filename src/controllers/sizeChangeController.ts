@@ -194,6 +194,21 @@ export const removeForCustomer = async (req: Request, res: Response): Promise<vo
   sendResponse(res, 200, true, 'Đã xoá yêu cầu đổi size', { deleted: deletedCount });
 };
 
+/** Nhân viên xoá 1 yêu cầu (1 món của 1 học sinh). */
+export const removeOneForCustomer = async (req: Request, res: Response): Promise<void> => {
+  const { id, requestId } = req.params;
+  if (!isValidObjectId(requestId)) {
+    sendResponse(res, 404, false, 'Không tìm thấy yêu cầu');
+    return;
+  }
+  const deleted = await SizeChangeRequest.findOneAndDelete({ _id: requestId, customer: id });
+  if (!deleted) {
+    sendResponse(res, 404, false, 'Không tìm thấy yêu cầu');
+    return;
+  }
+  sendResponse(res, 200, true, 'Đã xoá yêu cầu đổi size', { deleted: 1 });
+};
+
 /** Nhân viên sửa 1 yêu cầu (size hiện tại, size đổi, ghi chú) — kể cả khi link đã khoá. */
 export const updateForCustomer = async (req: Request, res: Response): Promise<void> => {
   const { id, requestId } = req.params;

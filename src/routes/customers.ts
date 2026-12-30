@@ -27,7 +27,10 @@ router
   .get(asyncHandler(sc.getForCustomer))
   .delete(asyncHandler(sc.removeForCustomer));
 router.delete('/:id/size-changes/students/:student', asyncHandler(sc.removeForCustomer));
-router.put('/:id/size-changes/:requestId', asyncHandler(sc.updateForCustomer));
+router
+  .route('/:id/size-changes/:requestId')
+  .put(asyncHandler(sc.updateForCustomer))
+  .delete(asyncHandler(sc.removeOneForCustomer));
 router.put('/:id/size-change-lock', asyncHandler(sc.setLock));
 router
   .route('/:id')
