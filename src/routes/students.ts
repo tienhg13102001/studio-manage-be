@@ -32,6 +32,8 @@ router
     requireCustomerAccess((req) => req.body?.customer ?? null),
     asyncHandler(c.create),
   );
+// Quyền theo lớp kiểm tra trong controller (nhiều học sinh một lần)
+router.post('/bulk-delete', asyncHandler(c.removeBulk));
 router
   .route('/:id')
   .get(asyncHandler(c.getOne))
